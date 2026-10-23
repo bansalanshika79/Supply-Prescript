@@ -1,5 +1,5 @@
 import pandas as pd
-data = pd.read_csv("Supply Dataset.csv")
+data = pd.read_csv("data/Supply Dataset.csv")
 
 print("Shape of the dataset:")
 print(data.shape)
@@ -59,6 +59,5 @@ print(data.describe())
 print("\nDelay days count:")
 print(data["delay_days"].value_counts().sort_index())
 
-# Saving the cleaned dataset for the next stage
-data.to_csv("Supply Dataset Cleaned.csv", index=False)
+data.to_csv("data/Supply Dataset Cleaned.csv", index=False)
 print("\nCleaned dataset saved successfully.")

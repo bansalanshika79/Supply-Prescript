@@ -6,14 +6,13 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from xgboost import XGBClassifier
 
 
-# Reading the cleaned supply chain dataset
-data = pd.read_csv("Supply Dataset Cleaned.csv")
+data = pd.read_csv("data/Supply Dataset Cleaned.csv")
 
 print("Cleaned dataset loaded successfully.")
 print("Shape:", data.shape)
 
 
-# Selecting the information we will use for prediction
+
 features = [
     "supplier",
     "product",
@@ -39,7 +38,7 @@ print("\nTarget:")
 print("is_delayed")
 
 
-# Converting text columns into numbers
+
 X = pd.get_dummies(
     X,
     columns=[
@@ -58,7 +57,6 @@ print("\nFirst 5 rows of model data:")
 print(X.head())
 
 
-# Splitting the data into training and testing parts
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -74,7 +72,7 @@ print("\nTesting data shape:")
 print(X_test.shape)
 
 
-# Creating an improved XGBoost model
+
 model = XGBClassifier(
     n_estimators=150,
     max_depth=5,
@@ -85,48 +83,41 @@ model = XGBClassifier(
 )
 
 
-# Training the model
+
 model.fit(X_train, y_train)
 
 print("\nXGBoost model trained successfully.")
 
 
-# Making predictions on the testing data
 y_pred = model.predict(X_test)
 
 
-# Checking how accurate our model is
 accuracy = accuracy_score(y_test, y_pred)
 
 print("\nModel Accuracy:")
 print(f"{accuracy * 100:.2f}%")
 
 
-# Showing detailed model performance
 print("\nClassification Report:")
 print(classification_report(y_test, y_pred))
 
 
-# Checking where the model is making correct and wrong predictions
 cm = confusion_matrix(y_test, y_pred)
 
 print("\nConfusion Matrix:")
 print(cm)
 
 
-# Saving the trained model
-joblib.dump(model, "supply_delay_model.pkl")
+joblib.dump(model, "models/supply_delay_model.pkl")
 
 print("\nModel saved successfully.")
 
 
-# Saving the feature names used by the model
-joblib.dump(X.columns.tolist(), "model_features.pkl")
+joblib.dump(X.columns.tolist(), "models/model_features.pkl")
 
 print("Model features saved successfully.")
 
 
-# Checking which features are most important for predicting delays
 feature_importance = pd.Series(
     model.feature_importances_,
     index=X.columns
@@ -136,7 +127,6 @@ print("\nTop features affecting shipment delays:")
 print(feature_importance.head(10))
 
 
-# Saving feature importance for later analysis
-feature_importance.to_csv("feature_importance.csv")
+feature_importance.to_csv("models/feature_importance.csv")
 
 print("\nFeature importance saved successfully.")
