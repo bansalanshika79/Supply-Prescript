@@ -1,4 +1,3 @@
-
 import pandas as pd
 import joblib
 
@@ -7,9 +6,11 @@ model_features = joblib.load("models/model_features.pkl")
 
 data = pd.read_csv("data/Supply Dataset Cleaned.csv")
 
-shipment = data.iloc[[0]].copy()
+print("Total shipments available:", len(data))
 
-print("Model loaded successfully.")
+shipment_number = int(input("Enter shipment number (1-10000): "))
+
+shipment = data.iloc[[shipment_number - 1]].copy()
 
 print("\nShipment selected for prediction:")
 print(shipment)
@@ -47,9 +48,6 @@ shipment_data = shipment_data.reindex(
     fill_value=False
 )
 
-print("\nShipment prepared for prediction.")
-print("Number of features:", shipment_data.shape[1])
-
 prediction = model.predict(shipment_data)[0]
 delay_probability = model.predict_proba(shipment_data)[0][1]
 
@@ -64,6 +62,7 @@ print(result)
 print(f"Delay probability: {delay_probability * 100:.2f}%")
 
 print("\nShipment details:")
+print("Shipment ID:", shipment["shipment_id"].iloc[0])
 print("Supplier:", shipment["supplier"].iloc[0])
 print("Product:", shipment["product"].iloc[0])
 print("Region:", shipment["region"].iloc[0])
@@ -74,26 +73,3 @@ print("Inventory:", shipment["inventory"].iloc[0])
 print("Lead time:", shipment["lead_time_days"].iloc[0], "days")
 print("Shipping cost:", shipment["shipping_cost"].iloc[0])
 print("Weather risk:", shipment["weather_risk"].iloc[0])
-
-inventory = shipment["inventory"].iloc[0]
-lead_time = shipment["lead_time_days"].iloc[0]
-
-if delay_probability >= 0.70:
-    if lead_time > 25:
-        recommendation = "High risk: Use faster transport and review the supplier."
-    elif inventory < 500:
-        recommendation = "High risk: Increase inventory and consider faster transport."
-    else:
-        recommendation = "High risk: Monitor the shipment and consider faster transport."
-
-elif delay_probability >= 0.50:
-    if inventory < 500:
-        recommendation = "Medium risk: Increase inventory to reduce supply risk."
-    else:
-        recommendation = "Medium risk: Monitor the shipment and check supplier capacity."
-
-else:
-    recommendation = "Low risk: Continue with the current shipment plan."
-
-print("\nRecommended action:")
-print(recommendation)
