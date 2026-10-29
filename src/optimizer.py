@@ -1,3 +1,4 @@
+
 import numpy as np
 import pandas as pd
 import joblib
@@ -37,8 +38,7 @@ CATEGORICAL_COLUMNS = [
     "weather_risk",
 ]
 
-# These values are configurable project assumptions.
-# They are not learned by the XGBoost model.
+# Configurable project assumptions, not learned ML outputs.
 DEFAULT_CONSTRAINTS = {
     "max_budget": 1250000.0,
     "min_inventory": 100.0,
@@ -52,8 +52,7 @@ DEFAULT_CONSTRAINTS = {
     "critical_risk_threshold": 0.80,
 }
 
-# Scenario multipliers are assumptions for scenario analysis.
-# They must be calibrated against real outcomes before production use.
+# Scenario assumptions. Calibrate against actual outcomes before production use.
 SCENARIO_FACTORS = {
     "Air Freight": {
         "delay_factor": 0.20,
@@ -81,10 +80,8 @@ def format_inr(value):
 
     if value >= 10000000:
         return f"₹{value / 10000000:.2f} Cr"
-
     if value >= 100000:
         return f"₹{value / 100000:.2f} L"
-
     if value >= 1000:
         return f"₹{value:,.0f}"
 
@@ -106,15 +103,9 @@ def load_resources():
 
 
 def prepare_shipment(shipment, model_features):
-    missing = [
-        column
-        for column in FEATURE_COLUMNS
-        if column not in shipment.columns
-    ]
-
-    if missing:
+    if not isinstance(shipment, pd.DataFrame):
         raise ValueError(
-            f"Missing shipment columns: {missing}"
+            "Shipment must be a pandas DataFrame."
         )
 
     if len(shipment) != 1:
@@ -122,14 +113,25 @@ def prepare_shipment(shipment, model_features):
             "Exactly one shipment must be provided."
         )
 
-    features = shipment[FEATURE_COLUMNS].copy()
+    missing_columns = [
+        column
+        for column in FEATURE_COLUMNS
+        if column not in shipment.columns
+    ]
 
-    features = pd.get_dummies(
-        features,
+    if missing_columns:
+        raise ValueError(
+            f"Missing shipment columns: {missing_columns}"
+        )
+
+    shipment_data = shipment[FEATURE_COLUMNS].copy()
+
+    shipment_data = pd.get_dummies(
+        shipment_data,
         columns=CATEGORICAL_COLUMNS,
     )
 
-    return features.reindex(
+    return shipment_data.reindex(
         columns=model_features,
         fill_value=False,
     )
@@ -147,9 +149,9 @@ def predict_delay_probability(
 
     probabilities = model.predict_proba(features)
 
-    if probabilities.shape[1] < 2:
+    if probabilities.ndim != 2 or probabilities.shape[1] < 2:
         raise ValueError(
-            "The model does not provide a delayed-class probability."
+            "Model does not provide a delayed-class probability."
         )
 
     probability = float(probabilities[0][1])
@@ -176,6 +178,8 @@ def validate_constraints(constraints):
         "critical_risk_threshold",
     )
 
+    normalized = {}
+
     for key in required:
         if key not in constraints:
             raise ValueError(
@@ -194,6 +198,8 @@ def validate_constraints(constraints):
                 f"Constraint '{key}' must be finite."
             )
 
+        normalized[key] = value
+
     positive_fields = (
         "max_budget",
         "max_lead_time",
@@ -201,7 +207,7 @@ def validate_constraints(constraints):
     )
 
     for key in positive_fields:
-        if constraints[key] <= 0:
+        if normalized[key] <= 0:
             raise ValueError(
                 f"{key} must be greater than zero."
             )
@@ -214,15 +220,15 @@ def validate_constraints(constraints):
     )
 
     for key in non_negative_fields:
-        if constraints[key] < 0:
+        if normalized[key] < 0:
             raise ValueError(
                 f"{key} cannot be negative."
             )
 
     thresholds = [
-        constraints["review_risk_threshold"],
-        constraints["intervention_risk_threshold"],
-        constraints["critical_risk_threshold"],
+        normalized["review_risk_threshold"],
+        normalized["intervention_risk_threshold"],
+        normalized["critical_risk_threshold"],
     ]
 
     if any(not 0 <= value <= 1 for value in thresholds):
@@ -235,11 +241,32 @@ def validate_constraints(constraints):
             "Risk thresholds must be in ascending order."
         )
 
+    # Validate successfully without silently mutating caller data.
+    return normalized
+
 
 def validate_shipment(shipment):
+    """Validate shipment structure and numeric business inputs."""
+
+    if not isinstance(shipment, pd.DataFrame):
+        raise ValueError(
+            "Shipment must be a pandas DataFrame."
+        )
+
     if len(shipment) != 1:
         raise ValueError(
             "Exactly one shipment must be provided."
+        )
+
+    missing_columns = [
+        column
+        for column in FEATURE_COLUMNS
+        if column not in shipment.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing shipment columns: {missing_columns}"
         )
 
     numeric_columns = [
@@ -309,20 +336,17 @@ def calculate_scenario(
 
     if action == "Air Freight":
         action_cost = constraints["air_freight_cost"]
-
     elif action == "Secondary Supplier":
         action_cost = (
             current_shipping_cost
             * (1 + constraints["secondary_supplier_premium"])
         )
-
     else:
         action_cost = constraints["launch_delay_cost"]
 
     scenario_probability = (
         delay_probability * factors["delay_factor"]
     )
-
     scenario_lead_time = (
         current_lead_time * factors["lead_time_factor"]
     )
@@ -395,10 +419,8 @@ def calculate_expected_business_cost(
 def determine_risk_status(probability, constraints):
     if probability >= constraints["critical_risk_threshold"]:
         return "Critical intervention"
-
     if probability >= constraints["intervention_risk_threshold"]:
         return "Active intervention"
-
     if probability >= constraints["review_risk_threshold"]:
         return "Review alternatives"
 
@@ -406,7 +428,7 @@ def determine_risk_status(probability, constraints):
 
 
 def solve_best_action(feasible_options, constraints):
-    """Select the minimum-cost feasible action using binary MILP variables."""
+    """Select one minimum-cost feasible action using binary MILP."""
 
     if not feasible_options:
         return None
@@ -419,26 +441,25 @@ def solve_best_action(feasible_options, constraints):
         dtype=float,
     )
 
-    # Each binary variable represents whether an action is selected.
-    # Exactly one action must be selected, and its action cost
-    # must satisfy the budget limit.
+    action_costs = np.array(
+        [
+            option["estimated_cost"]
+            for option in feasible_options
+        ],
+        dtype=float,
+    )
+
     number_of_actions = len(feasible_options)
 
-    constraint_matrix = np.vstack(
+    matrix = np.vstack(
         [
             np.ones(number_of_actions),
-            np.array(
-                [
-                    option["estimated_cost"]
-                    for option in feasible_options
-                ],
-                dtype=float,
-            ),
+            action_costs,
         ]
     )
 
     linear_constraints = LinearConstraint(
-        constraint_matrix,
+        matrix,
         lb=np.array([1.0, -np.inf]),
         ub=np.array([1.0, constraints["max_budget"]]),
     )
@@ -475,24 +496,34 @@ def optimize_shipment(
     constraints=None,
 ):
     if constraints is None:
-        constraints = DEFAULT_CONSTRAINTS.copy()
+        active_constraints = DEFAULT_CONSTRAINTS.copy()
     else:
-        constraints = constraints.copy()
+        active_constraints = constraints.copy()
 
-    validate_constraints(constraints)
+    active_constraints = validate_constraints(
+        active_constraints
+    )
+
     validate_shipment(shipment)
 
+    try:
+        probability = float(delay_probability)
+    except (TypeError, ValueError):
+        raise ValueError(
+            "Delay probability must be numeric and between 0 and 1."
+        ) from None
+
     if (
-        not np.isfinite(delay_probability)
-        or not 0 <= delay_probability <= 1
+        not np.isfinite(probability)
+        or not 0 <= probability <= 1
     ):
         raise ValueError(
             "Delay probability must be between 0 and 1."
         )
 
     risk_status = determine_risk_status(
-        delay_probability,
-        constraints,
+        probability,
+        active_constraints,
     )
 
     scenarios = []
@@ -501,13 +532,13 @@ def optimize_shipment(
         scenario = calculate_scenario(
             action,
             shipment,
-            delay_probability,
-            constraints,
+            probability,
+            active_constraints,
         )
 
         feasible, reason = check_hard_constraints(
             scenario,
-            constraints,
+            active_constraints,
         )
 
         scenario["feasible"] = feasible
@@ -519,13 +550,13 @@ def optimize_shipment(
         scenario["expected_business_cost"] = round(
             calculate_expected_business_cost(
                 scenario,
-                constraints,
+                active_constraints,
             ),
             2,
         )
 
         risk_reduction = (
-            delay_probability
+            probability
             - scenario["scenario_delay_probability"]
         )
 
@@ -533,16 +564,18 @@ def optimize_shipment(
             risk_reduction,
             6,
         )
-
         scenario["risk_reduction_percentage_points"] = round(
             risk_reduction * 100,
             2,
         )
 
         if risk_reduction > 0:
-            scenario["cost_per_1_percent_risk_reduction"] = round(
+            cost_per_percentage_point = (
                 scenario["estimated_cost"]
-                / (risk_reduction * 100),
+                / (risk_reduction * 100)
+            )
+            scenario["cost_per_1_percent_risk_reduction"] = round(
+                cost_per_percentage_point,
                 2,
             )
         else:
@@ -563,7 +596,7 @@ def optimize_shipment(
     if risk_status != "Monitor current plan":
         recommended_action = solve_best_action(
             scenarios,
-            constraints,
+            active_constraints,
         )
 
     for rank, scenario in enumerate(scenarios, start=1):
@@ -592,7 +625,6 @@ def print_recommendations(
     print("Product:", shipment["product"].iloc[0])
     print("Region:", shipment["region"].iloc[0])
     print("Transport mode:", shipment["transport_mode"].iloc[0])
-
     print(
         "Baseline XGBoost delay probability:",
         f"{delay_probability * 100:.2f}%",
@@ -602,13 +634,21 @@ def print_recommendations(
         print("Risk status:", recommendations[0]["risk_status"])
 
     if not recommendations:
-        print("\nNo feasible alternative satisfies the configured constraints.")
+        print(
+            "\nNo feasible alternative satisfies the configured constraints."
+        )
         print("=" * 72)
         return
 
     if recommendations[0]["recommended_action"] is None:
-        print("Decision: Monitor the current plan; intervention is not justified")
-        print("The alternatives below are scenario comparisons, not recommendations.")
+        print(
+            "Decision: Monitor the current plan; "
+            "intervention is not justified."
+        )
+        print(
+            "The alternatives below are scenario comparisons, "
+            "not recommendations."
+        )
     else:
         print(
             "Selected action:",
@@ -620,7 +660,10 @@ def print_recommendations(
 
     for option in recommendations:
         print(f"\nOPTION {option['rank']}: {option['action']}")
-        print("Estimated action cost:", format_inr(option["estimated_cost"]))
+        print(
+            "Estimated action cost:",
+            format_inr(option["estimated_cost"]),
+        )
         print(
             "Scenario delay probability:",
             f"{option['scenario_delay_probability'] * 100:.2f}%",
@@ -631,7 +674,8 @@ def print_recommendations(
         )
         print(
             "Risk reduction:",
-            f"{option['risk_reduction_percentage_points']:.2f} percentage points",
+            f"{option['risk_reduction_percentage_points']:.2f} "
+            "percentage points",
         )
         print(
             "Expected business cost:",
@@ -641,7 +685,9 @@ def print_recommendations(
         print("Estimate basis:", option["estimate_basis"])
 
         if option["is_recommended"]:
-            print("Decision status: Selected by the optimization solver")
+            print(
+                "Decision status: Selected by the optimization solver"
+            )
 
     print("\n" + "=" * 72)
 
