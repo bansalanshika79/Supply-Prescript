@@ -114,3 +114,52 @@ def get_shipments(
             status_code=500,
             detail=str(exc)
         ) from exc
+
+@router.get("/{shipment_id}")
+def get_shipment_by_id(shipment_id: str):
+    """Retrieve one shipment using its unique shipment ID."""
+
+    try:
+        dataframe = load_shipments()
+
+        matching_shipments = dataframe[
+            dataframe["shipment_id"].astype(str).str.strip()
+            == shipment_id.strip()
+        ]
+
+        if matching_shipments.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Shipment '{shipment_id}' was not found."
+            )
+
+        if len(matching_shipments) > 1:
+            raise HTTPException(
+                status_code=500,
+                detail="Duplicate shipment IDs found in the dataset."
+            )
+
+        record = matching_shipments.iloc[0].to_dict()
+
+        # Convert missing values into JSON-compatible null values.
+        record = {
+            key: value if pd.notna(value) else None
+            for key, value in record.items()
+        }
+
+        return {
+            "status": "success",
+            "shipment": record
+        }
+
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Shipment dataset is unavailable."
+        ) from exc
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc)
+        ) from exc
