@@ -76,3 +76,43 @@ def test_invalid_pagination_is_rejected():
     )
 
     assert response.status_code == 422
+
+def test_missing_dataset_returns_server_error(monkeypatch):
+    monkeypatch.setattr(
+        shipments,
+        "DATASET_PATH",
+        shipments.DATASET_PATH.parent / "missing_dataset.csv"
+    )
+
+    response = client.get("/api/v1/shipments/")
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Shipment dataset is unavailable."
+    )
+
+
+def test_empty_dataset_returns_server_error(monkeypatch, tmp_path):
+    empty_file = tmp_path / "empty.csv"
+    empty_file.write_text("", encoding="utf-8")
+
+    monkeypatch.setattr(shipments, "DATASET_PATH", empty_file)
+
+    response = client.get("/api/v1/shipments/")
+
+    assert response.status_code == 500
+
+
+def test_dataset_missing_required_columns(monkeypatch, tmp_path):
+    invalid_file = tmp_path / "invalid.csv"
+    invalid_file.write_text(
+        "shipment_id,supplier\nSH001,Supplier_A\n",
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(shipments, "DATASET_PATH", invalid_file)
+
+    response = client.get("/api/v1/shipments/")
+
+    assert response.status_code == 500
+    assert "missing required columns" in response.json()["detail"]

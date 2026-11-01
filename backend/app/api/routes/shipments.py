@@ -34,18 +34,26 @@ REQUIRED_COLUMNS = [
 
 @lru_cache(maxsize=1)
 def load_shipments():
+    """Load and validate the cleaned shipment dataset."""
+
     if not DATASET_PATH.exists():
         raise FileNotFoundError("Shipment dataset not found.")
 
     try:
         dataframe = pd.read_csv(DATASET_PATH)
-    except (OSError, pd.errors.ParserError) as exc:
+
+    except (
+        OSError,
+        pd.errors.ParserError,
+        pd.errors.EmptyDataError
+    ) as exc:
         raise RuntimeError(
             "Unable to read shipment dataset."
         ) from exc
 
     missing = [
-        column for column in REQUIRED_COLUMNS
+        column
+        for column in REQUIRED_COLUMNS
         if column not in dataframe.columns
     ]
 
@@ -57,6 +65,11 @@ def load_shipments():
     if dataframe.empty:
         raise RuntimeError("Shipment dataset is empty.")
 
+    if dataframe["shipment_id"].isna().any():
+        raise RuntimeError(
+            "Dataset contains missing shipment IDs."
+        )
+
     return dataframe
 
 
@@ -66,6 +79,8 @@ def get_shipments(
     limit: int = Query(50, ge=1, le=200),
     delayed_only: bool | None = None,
 ):
+    """Retrieve shipments with pagination and delay filtering."""
+
     try:
         dataframe = load_shipments()
 
@@ -88,10 +103,12 @@ def get_shipments(
             )
 
         total = len(dataframe)
+
         page = dataframe.iloc[skip:skip + limit]
 
         page = page.astype(object).where(
-            pd.notna(page), None
+            pd.notna(page),
+            None
         )
 
         return {
@@ -114,6 +131,7 @@ def get_shipments(
             status_code=500,
             detail=str(exc)
         ) from exc
+
 
 @router.get("/{shipment_id}")
 def get_shipment_by_id(shipment_id: str):
@@ -141,7 +159,6 @@ def get_shipment_by_id(shipment_id: str):
 
         record = matching_shipments.iloc[0].to_dict()
 
-        # Convert missing values into JSON-compatible null values.
         record = {
             key: value if pd.notna(value) else None
             for key, value in record.items()
