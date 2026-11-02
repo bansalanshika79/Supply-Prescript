@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 
 from backend.app.api.routes.shipments import router as shipments_router
+from backend.app.api.routes.predictions import router as predictions_router
 
 app = FastAPI(
     title="SupplyPrescript API",
@@ -12,7 +13,9 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Register API routers
 app.include_router(shipments_router)
+app.include_router(predictions_router)
 
 
 @app.get("/", tags=["System"])
