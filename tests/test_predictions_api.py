@@ -145,3 +145,33 @@ def test_prediction_endpoint_handles_missing_model(
     assert response.json()["detail"] == (
         "Prediction model or dataset is unavailable."
     )
+
+from backend.app.services.prediction_service import classify_risk
+
+
+@pytest.mark.parametrize(
+    "probability, expected_status",
+    [
+        (0.10, "MONITOR"),
+        (0.30, "REVIEW"),
+        (0.59, "REVIEW"),
+        (0.60, "INTERVENTION"),
+        (0.79, "INTERVENTION"),
+        (0.80, "CRITICAL"),
+        (0.95, "CRITICAL"),
+    ],
+)
+def test_prediction_risk_classification(
+    probability,
+    expected_status
+):
+    assert classify_risk(probability) == expected_status
+
+
+@pytest.mark.parametrize(
+    "probability",
+    [-0.01, 1.01, float("nan"), float("inf")]
+)
+def test_invalid_prediction_probability_is_rejected(probability):
+    with pytest.raises(ValueError):
+        classify_risk(probability)

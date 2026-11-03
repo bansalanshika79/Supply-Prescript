@@ -1,6 +1,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+import math
 
 import joblib
 import pandas as pd
@@ -10,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 MODEL_PATH = PROJECT_ROOT / "models" / "supply_delay_model.pkl"
 FEATURES_PATH = PROJECT_ROOT / "models" / "model_features.pkl"
+
 
 FEATURE_COLUMNS = [
     "supplier",
@@ -34,6 +36,16 @@ CATEGORICAL_COLUMNS = [
     "weather_risk",
 ]
 
+NUMERIC_COLUMNS = [
+    "quantity",
+    "demand",
+    "inventory",
+    "lead_time_days",
+    "shipping_cost",
+    "supplier_reliability",
+    "supplier_capacity",
+]
+
 
 @lru_cache(maxsize=1)
 def load_prediction_resources():
@@ -53,7 +65,7 @@ def load_prediction_resources():
         model = joblib.load(MODEL_PATH)
         model_features = joblib.load(FEATURES_PATH)
 
-    except (OSError, ValueError, EOFError) as exc:
+    except Exception as exc:
         raise RuntimeError(
             "Unable to load prediction model resources."
         ) from exc
@@ -82,10 +94,12 @@ def load_prediction_resources():
 
 
 def prepare_prediction_features(shipment: pd.DataFrame):
-    """Transform one shipment into the model's expected features."""
+    """Transform one shipment into the model's expected feature format."""
 
     if not isinstance(shipment, pd.DataFrame):
-        raise ValueError("Shipment must be a pandas DataFrame.")
+        raise ValueError(
+            "Shipment must be a pandas DataFrame."
+        )
 
     if len(shipment) != 1:
         raise ValueError(
@@ -111,23 +125,48 @@ def prepare_prediction_features(shipment: pd.DataFrame):
                 f"Shipment feature '{column}' contains missing values."
             )
 
-    numeric_columns = [
-        column
-        for column in FEATURE_COLUMNS
-        if column not in CATEGORICAL_COLUMNS
-    ]
+    for column in NUMERIC_COLUMNS:
+        try:
+            features[column] = pd.to_numeric(
+                features[column],
+                errors="raise"
+            )
+        except (ValueError, TypeError) as exc:
+            raise ValueError(
+                f"Shipment feature '{column}' must be numeric."
+            ) from exc
 
-    for column in numeric_columns:
-        features[column] = pd.to_numeric(
-            features[column],
-            errors="raise"
-        )
+        values = features[column].astype(float)
 
-        if not features[column].map(
-            lambda value: pd.notna(value) and abs(float(value)) != float("inf")
-        ).all():
+        if not values.map(math.isfinite).all():
             raise ValueError(
                 f"Shipment feature '{column}' contains invalid numeric values."
+            )
+
+    if not features["supplier_reliability"].between(0, 1).all():
+        raise ValueError(
+            "Supplier reliability must be between 0 and 1."
+        )
+
+    for column in [
+        "quantity",
+        "demand",
+        "inventory",
+        "lead_time_days",
+        "shipping_cost",
+        "supplier_capacity",
+    ]:
+        if (features[column] < 0).any():
+            raise ValueError(
+                f"Shipment feature '{column}' cannot be negative."
+            )
+
+    for column in CATEGORICAL_COLUMNS:
+        features[column] = features[column].astype(str).str.strip()
+
+        if features[column].eq("").any():
+            raise ValueError(
+                f"Shipment feature '{column}' cannot be empty."
             )
 
     encoded = pd.get_dummies(
@@ -145,8 +184,33 @@ def prepare_prediction_features(shipment: pd.DataFrame):
     return encoded
 
 
+def classify_risk(delay_probability: float) -> str:
+    """Classify shipment risk using the project's risk thresholds."""
+
+    if not math.isfinite(delay_probability):
+        raise ValueError(
+            "Delay probability must be a finite number."
+        )
+
+    if not 0 <= delay_probability <= 1:
+        raise ValueError(
+            "Delay probability must be between 0 and 1."
+        )
+
+    if delay_probability < 0.30:
+        return "MONITOR"
+
+    elif delay_probability < 0.60:
+        return "REVIEW"
+
+    elif delay_probability < 0.80:
+        return "INTERVENTION"
+
+    return "CRITICAL"
+
+
 def predict_shipment_delay(shipment: pd.DataFrame):
-    """Return the trained model's delay prediction and probability."""
+    """Generate a delay prediction and operational risk classification."""
 
     model, _ = load_prediction_resources()
 
@@ -163,12 +227,21 @@ def predict_shipment_delay(shipment: pd.DataFrame):
             "Trained model does not contain the delayed class."
         )
 
-    delay_probability = float(probabilities[classes.index(1)])
+    delay_probability = float(
+        probabilities[classes.index(1)]
+    )
+
+    if not math.isfinite(delay_probability):
+        raise RuntimeError(
+            "Model returned a non-finite delay probability."
+        )
 
     if not 0 <= delay_probability <= 1:
         raise RuntimeError(
             "Model returned an invalid delay probability."
         )
+
+    risk_status = classify_risk(delay_probability)
 
     return {
         "prediction": prediction,
@@ -177,8 +250,11 @@ def predict_shipment_delay(shipment: pd.DataFrame):
             if prediction == 1
             else "Likely to arrive on time"
         ),
-        "delay_probability": round(delay_probability, 6),
+        "delay_probability": round(
+            delay_probability, 6
+        ),
         "delay_probability_percentage": round(
             delay_probability * 100, 2
         ),
+        "risk_status": risk_status,
     }
