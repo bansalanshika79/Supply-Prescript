@@ -35,3 +35,5 @@ def health_check():
         "status": "healthy",
         "service": "SupplyPrescript API"
     }
+from backend.app.api.routes.decisions import router as decisions_router
+app.include_router(decisions_router)
