@@ -1,10 +1,7 @@
-from datetime import datetime
-created_at: datetime
-
 import json
 from decimal import Decimal
 
-import pandas as pd
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -23,6 +20,8 @@ class DecisionConflictError(Exception):
 
 class RecommendationNotFeasibleError(Exception):
     """Raised when the requested action is not currently feasible."""
+class ShipmentNotFoundError(Exception):
+    """Raised when the requested shipment does not exist."""
 
 
 def _get_existing_decision(
@@ -87,9 +86,9 @@ def execute_decision(
         ]
 
         if matching.empty:
-            raise ValueError(
-                f"Shipment '{shipment_id}' was not found."
-            )
+         raise ShipmentNotFoundError(
+             f"Shipment '{shipment_id}' was not found."
+    )
 
         if len(matching) > 1:
             raise RuntimeError(

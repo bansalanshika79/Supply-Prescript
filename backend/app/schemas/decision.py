@@ -1,9 +1,15 @@
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 
 AllowedAction = Literal[
@@ -14,8 +20,6 @@ AllowedAction = Literal[
 
 
 class DecisionExecuteRequest(BaseModel):
-    """Validated request to execute a shipment recommendation."""
-
     model_config = ConfigDict(extra="forbid")
 
     shipment_id: str = Field(
@@ -43,8 +47,6 @@ class DecisionExecuteRequest(BaseModel):
 
 
 class DecisionExecuteResponse(BaseModel):
-    """Response returned after a decision is persisted."""
-
     model_config = ConfigDict(from_attributes=True)
 
     decision_id: UUID = Field(validation_alias="id")
@@ -56,5 +58,5 @@ class DecisionExecuteResponse(BaseModel):
     scenario_delay_probability: Decimal
     risk_status: str
     status: str
-    created_at: object
+    created_at: datetime
     replayed: bool = False

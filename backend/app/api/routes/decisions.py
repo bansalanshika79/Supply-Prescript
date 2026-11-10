@@ -10,6 +10,7 @@ from backend.app.schemas.decision import (
 from backend.app.services.decision_service import (
     DecisionConflictError,
     RecommendationNotFeasibleError,
+    ShipmentNotFoundError,
     execute_decision,
 )
 
@@ -38,16 +39,26 @@ def execute_shipment_decision(
         )
 
         response.status_code = (
-            status.HTTP_200_OK if replayed
+            status.HTTP_200_OK
+            if replayed
             else status.HTTP_201_CREATED
         )
 
         result = DecisionExecuteResponse.model_validate(decision)
-        return result.model_copy(update={"replayed": replayed})
+
+        return result.model_copy(
+            update={"replayed": replayed}
+        )
 
     except DecisionConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
+
+    except ShipmentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         )
 
