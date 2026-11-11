@@ -60,3 +60,25 @@ class DecisionExecuteResponse(BaseModel):
     status: str
     created_at: datetime
     replayed: bool = False
+
+class DecisionHistoryItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    decision_id: UUID = Field(validation_alias="id")
+    shipment_id: str
+    selected_action: str
+    estimated_cost: Decimal
+    currency: str
+    delay_probability: Decimal
+    scenario_delay_probability: Decimal
+    risk_status: str
+    status: str
+    created_at: datetime
+
+
+class DecisionHistoryResponse(BaseModel):
+    items: list[DecisionHistoryItem]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
