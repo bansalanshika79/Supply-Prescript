@@ -2,6 +2,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from backend.app.schemas.dashboard import RiskDistributionResponse
+from backend.app.services.dashboard_analytics_service import get_risk_distribution
+
 from backend.app.database.session import get_db
 from backend.app.schemas.dashboard import DashboardAnalyticsResponse
 from backend.app.services.dashboard_analytics_service import (
@@ -41,3 +44,22 @@ def read_dashboard_analytics(
             status_code=500,
             detail="Unable to retrieve dashboard analytics.",
         ) from exc
+@router.get(
+    "/risk-distribution",
+    response_model=RiskDistributionResponse,
+)
+def read_risk_distribution():
+    try:
+        return get_risk_distribution()
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=503,
+            detail="Shipment dataset is unavailable.",
+        )
+
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
+        )

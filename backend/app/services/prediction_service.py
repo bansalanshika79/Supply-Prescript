@@ -258,3 +258,146 @@ def predict_shipment_delay(shipment: pd.DataFrame):
         ),
         "risk_status": risk_status,
     }
+
+def prepare_batch_prediction_features(shipments: pd.DataFrame):
+    """Validate and encode multiple shipments for batch prediction."""
+
+    if not isinstance(shipments, pd.DataFrame):
+        raise ValueError("Shipments must be a pandas DataFrame.")
+
+    if shipments.empty:
+        raise ValueError("Shipment dataset cannot be empty.")
+
+    missing_columns = [
+        column
+        for column in FEATURE_COLUMNS
+        if column not in shipments.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Shipment dataset is missing features: {missing_columns}"
+        )
+
+    features = shipments[FEATURE_COLUMNS].copy()
+
+    if features.isna().any().any():
+        raise ValueError(
+            "Shipment dataset contains missing model feature values."
+        )
+
+    for column in NUMERIC_COLUMNS:
+        try:
+            features[column] = pd.to_numeric(
+                features[column],
+                errors="raise",
+            )
+        except (ValueError, TypeError) as exc:
+            raise ValueError(
+                f"Shipment feature '{column}' must be numeric."
+            ) from exc
+
+        if not features[column].map(
+            lambda value: math.isfinite(float(value))
+        ).all():
+            raise ValueError(
+                f"Shipment feature '{column}' contains invalid values."
+            )
+
+    if not features["supplier_reliability"].between(0, 1).all():
+        raise ValueError(
+            "Supplier reliability must be between 0 and 1."
+        )
+
+    non_negative_columns = [
+        "quantity",
+        "demand",
+        "inventory",
+        "lead_time_days",
+        "shipping_cost",
+        "supplier_capacity",
+    ]
+
+    for column in non_negative_columns:
+        if (features[column] < 0).any():
+            raise ValueError(
+                f"Shipment feature '{column}' cannot be negative."
+            )
+
+    for column in CATEGORICAL_COLUMNS:
+        features[column] = (
+            features[column].astype(str).str.strip()
+        )
+
+        if features[column].eq("").any():
+            raise ValueError(
+                f"Shipment feature '{column}' cannot be empty."
+            )
+
+    encoded = pd.get_dummies(
+        features,
+        columns=CATEGORICAL_COLUMNS,
+    )
+
+    _, model_features = load_prediction_resources()
+
+    return encoded.reindex(
+        columns=model_features,
+        fill_value=0,
+    )
+
+
+def predict_shipment_delays_batch(shipments: pd.DataFrame) -> list:
+    """Predict delay probabilities and risk categories for multiple shipments."""
+
+    model, _ = load_prediction_resources()
+
+    model_input = prepare_batch_prediction_features(shipments)
+
+    classes = list(model.classes_)
+
+    if 1 not in classes:
+        raise RuntimeError(
+            "Trained model does not contain the delayed class."
+        )
+
+    probabilities = model.predict_proba(model_input)
+
+    if probabilities.shape != (len(shipments), len(classes)):
+        raise RuntimeError(
+            "Model returned an unexpected probability matrix."
+        )
+
+    delay_probabilities = probabilities[:, classes.index(1)]
+
+    if not all(
+        math.isfinite(float(value))
+        and 0 <= float(value) <= 1
+        for value in delay_probabilities
+    ):
+        raise RuntimeError(
+            "Model returned invalid delay probabilities."
+        )
+
+    predictions = model.predict(model_input)
+
+    results = []
+
+    for shipment_id, prediction, probability in zip(
+        shipments["shipment_id"],
+        predictions,
+        delay_probabilities,
+    ):
+        probability = float(probability)
+
+        results.append({
+            "shipment_id": str(shipment_id),
+            "prediction": int(prediction),
+            "delay_probability": round(probability, 6),
+            "delay_probability_percentage": round(
+                probability * 100, 2
+            ),
+            "risk_status": classify_risk(probability),
+        })
+
+    return results

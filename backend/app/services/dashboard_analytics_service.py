@@ -162,3 +162,59 @@ def get_dashboard_analytics(db: Session) -> dict:
         "shipments": get_shipment_analytics(),
         "decisions": get_decision_analytics(db),
     }
+from backend.app.services.prediction_service import (
+    predict_shipment_delays_batch,
+)
+
+RISK_STATUS_ORDER = [
+    "MONITOR",
+    "REVIEW",
+    "INTERVENTION",
+    "CRITICAL",
+]
+
+
+def get_risk_distribution():
+    shipments = load_shipments()
+
+    predictions = predict_shipment_delays_batch(shipments)
+
+    total_shipments = len(predictions)
+
+    if total_shipments == 0:
+        raise ValueError("No shipments available for risk analysis.")
+
+    risk_counts = {
+        status: 0
+        for status in RISK_STATUS_ORDER
+    }
+
+    for prediction in predictions:
+        risk_status = prediction["risk_status"]
+
+        if risk_status not in risk_counts:
+            raise ValueError(
+                f"Unexpected risk status: {risk_status}"
+            )
+
+        risk_counts[risk_status] += 1
+
+    distribution = []
+
+    for status in RISK_STATUS_ORDER:
+        count = risk_counts[status]
+
+        distribution.append({
+            "risk_status": status,
+            "shipment_count": count,
+            "percentage": round(
+                (count / total_shipments) * 100,
+                2
+            ),
+        })
+
+    return {
+        "status": "success",
+        "total_shipments": total_shipments,
+        "risk_distribution": distribution,
+    }

@@ -36,3 +36,13 @@ class DashboardAnalyticsResponse(BaseModel):
     currency: str
     shipments: ShipmentAnalytics
     decisions: DecisionAnalytics
+class RiskDistributionItem(BaseModel):
+    risk_status: str
+    shipment_count: int
+    percentage: float
+
+
+class RiskDistributionResponse(BaseModel):
+    status: str
+    total_shipments: int
+    risk_distribution: list[RiskDistributionItem]
