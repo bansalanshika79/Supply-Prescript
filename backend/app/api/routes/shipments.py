@@ -5,6 +5,10 @@ from pathlib import Path
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 
+from backend.app.services.prediction_service import (
+    predict_shipment_delays_batch,
+)
+
 router = APIRouter(
     prefix="/api/v1/shipments",
     tags=["Shipments"]
@@ -30,6 +34,13 @@ REQUIRED_COLUMNS = [
     "delay_days",
     "is_delayed",
 ]
+
+ALLOWED_RISK_STATUSES = {
+    "MONITOR",
+    "REVIEW",
+    "INTERVENTION",
+    "CRITICAL",
+}
 
 
 @lru_cache(maxsize=1)
@@ -70,7 +81,75 @@ def load_shipments():
             "Dataset contains missing shipment IDs."
         )
 
+    if dataframe["shipment_id"].duplicated().any():
+        raise RuntimeError(
+            "Dataset contains duplicate shipment IDs."
+        )
+
     return dataframe
+
+
+@lru_cache(maxsize=1)
+def load_shipment_risk_predictions():
+    """Generate and cache risk predictions for all shipments."""
+
+    shipments = load_shipments()
+
+    predictions = predict_shipment_delays_batch(shipments)
+
+    prediction_df = pd.DataFrame(predictions)
+
+    required_prediction_columns = {
+        "shipment_id",
+        "risk_status",
+    }
+
+    if not required_prediction_columns.issubset(
+        prediction_df.columns
+    ):
+        raise RuntimeError(
+            "Risk prediction output has an invalid structure."
+        )
+
+    if prediction_df.empty:
+        raise RuntimeError(
+            "Risk prediction output is empty."
+        )
+
+    prediction_df = prediction_df[
+        ["shipment_id", "risk_status"]
+    ].copy()
+
+    prediction_df["shipment_id"] = (
+        prediction_df["shipment_id"].astype(str).str.strip()
+    )
+
+    if prediction_df["shipment_id"].duplicated().any():
+        raise RuntimeError(
+            "Duplicate shipment IDs found in risk predictions."
+        )
+
+    if len(prediction_df) != len(shipments):
+        raise RuntimeError(
+            "Risk prediction count does not match shipment count."
+        )
+
+    if prediction_df["risk_status"].isna().any():
+        raise RuntimeError(
+            "Risk predictions contain missing risk statuses."
+        )
+
+    invalid_statuses = (
+        set(prediction_df["risk_status"])
+        - ALLOWED_RISK_STATUSES
+    )
+
+    if invalid_statuses:
+        raise RuntimeError(
+            f"Invalid risk statuses found: {invalid_statuses}"
+        )
+
+    return prediction_df
 
 
 @router.get("/")
@@ -78,11 +157,15 @@ def get_shipments(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     delayed_only: bool | None = None,
+    risk_status: str | None = Query(None),
 ):
-    """Retrieve shipments with pagination and delay filtering."""
+    """
+    Retrieve shipments with pagination,
+    delay filtering and predicted risk filtering.
+    """
 
     try:
-        dataframe = load_shipments()
+        dataframe = load_shipments().copy()
 
         if delayed_only is not None:
             delayed_values = (
@@ -102,6 +185,40 @@ def get_shipments(
                 else dataframe[~delayed_mask]
             )
 
+        if risk_status is not None:
+            selected_status = risk_status.strip().upper()
+
+            if selected_status not in ALLOWED_RISK_STATUSES:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Invalid risk status. Allowed values: "
+                        "MONITOR, REVIEW, INTERVENTION, CRITICAL."
+                    ),
+                )
+
+            predictions = load_shipment_risk_predictions().copy()
+
+            dataframe["shipment_id"] = (
+                dataframe["shipment_id"].astype(str).str.strip()
+            )
+
+            dataframe = dataframe.merge(
+                predictions,
+                on="shipment_id",
+                how="left",
+                validate="one_to_one",
+            )
+
+            if dataframe["risk_status"].isna().any():
+                raise RuntimeError(
+                    "Risk predictions are missing for some shipments."
+                )
+
+            dataframe = dataframe[
+                dataframe["risk_status"] == selected_status
+            ]
+
         total = len(dataframe)
 
         page = dataframe.iloc[skip:skip + limit]
@@ -120,13 +237,16 @@ def get_shipments(
             "items": page.to_dict(orient="records"),
         }
 
+    except HTTPException:
+        raise
+
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=500,
             detail="Shipment dataset is unavailable."
         ) from exc
 
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         raise HTTPException(
             status_code=500,
             detail=str(exc)
@@ -168,6 +288,9 @@ def get_shipment_by_id(shipment_id: str):
             "status": "success",
             "shipment": record
         }
+
+    except HTTPException:
+        raise
 
     except FileNotFoundError as exc:
         raise HTTPException(
