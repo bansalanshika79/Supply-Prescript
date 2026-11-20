@@ -1,4 +1,5 @@
-
+import PrescriptionsPage from "./components/PrescriptionsPage";
+import DecisionHistoryPage from "./components/DecisionHistoryPage";
 import { useEffect, useState, useCallback } from "react";
 import {
   ResponsiveContainer,
@@ -879,29 +880,9 @@ function App() {
 
         {activePage === "shipments" && <ShipmentsPage />}
 
-        {activePage === "prescriptions" && (
-          <header className="topbar">
-            <div>
-              <p className="eyebrow">DECISION INTELLIGENCE</p>
-              <h1>Prescriptions</h1>
-              <p className="page-description">
-                The prescription workspace is the next module to implement.
-              </p>
-            </div>
-          </header>
-        )}
+        {activePage === "prescriptions" && <PrescriptionsPage />}
 
-        {activePage === "history" && (
-          <header className="topbar">
-            <div>
-              <p className="eyebrow">OPERATIONAL RECORDS</p>
-              <h1>Decision History</h1>
-              <p className="page-description">
-                The decision history workspace is the next module to implement.
-              </p>
-            </div>
-          </header>
-        )}
+        {activePage === "history" && <DecisionHistoryPage />}
 
         <footer className="app-footer">
           SupplyPrescript · Closed-Loop Prescriptive Analytics
