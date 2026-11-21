@@ -560,3 +560,177 @@
     flex-direction: column;
   }
 }
+
+/* Decision confirmation toast */
+
+.decision-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 99999;
+  width: min(440px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  background: #21182d;
+  border: 1px solid #735c85;
+  color: #f8f3ff;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.45);
+  animation: decisionToastIn 0.3s ease-out;
+}
+
+.decision-toast.success {
+  border-color: #48c78e;
+}
+
+.decision-toast.error {
+  border-color: #e98787;
+}
+
+.toast-icon {
+  flex-shrink: 0;
+  color: #70e6a4;
+}
+
+.decision-toast.error .toast-icon {
+  color: #ff9292;
+}
+
+.toast-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-content strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.toast-content p {
+  margin: 0;
+  color: #d4c5e6;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  background: transparent;
+  border: none;
+  color: #c9b9dc;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.toast-close:hover {
+  color: #ffffff;
+}
+
+@keyframes decisionToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.history-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 180px;
+}
+
+.history-filter svg {
+  color: #c5a3ff;
+  flex-shrink: 0;
+}
+
+.history-clear-button,
+.history-retry-button {
+  border: none;
+  background: transparent;
+  color: #d7b8ff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.history-clear-button {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.history-retry-button {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.history-table-card {
+  overflow: hidden;
+}
+
+.history-summary .operation-metric > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.history-pagination > div {
+  display: flex;
+  gap: 10px;
+}
+
+.decision-status.monitor {
+  color: #8bd8bd;
+}
+
+.decision-status.review {
+  color: #e6c47d;
+}
+
+.decision-status.intervention {
+  color: #ffad75;
+}
+
+.decision-status.critical,
+.decision-status.failed {
+  color: #ff8585;
+}
+
+.decision-status.executed {
+  color: #8bd8bd;
+}
+
+.decision-status.pending {
+  color: #e6c47d;
+}
+
+@media (max-width: 700px) {
+  .history-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .history-filter {
+    width: 100%;
+  }
+
+  .history-pagination {
+    align-items: flex-start;
+  }
+}

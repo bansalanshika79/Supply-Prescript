@@ -52,26 +52,13 @@ export const createIdempotencyKey = () => {
 export const executeDecision = (
   shipmentId,
   selectedAction,
-  idempotencyKey = createIdempotencyKey()
-) => {
-  if (!shipmentId || !selectedAction) {
-    throw new Error("Shipment ID and selected action are required.");
-  }
-
-  if (
-    typeof idempotencyKey !== "string" ||
-    idempotencyKey.length < 16 ||
-    idempotencyKey.length > 100
-  ) {
-    throw new Error("A valid idempotency key is required.");
-  }
-
-  return api.post("/api/v1/decisions/execute", {
+  idempotencyKey
+) =>
+  api.post("/api/v1/decisions/execute", {
     shipment_id: shipmentId,
     selected_action: selectedAction,
     idempotency_key: idempotencyKey,
   });
-};
 
 // Decision history
 export const getDecisionHistory = (params = {}) =>
