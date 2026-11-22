@@ -27,7 +27,12 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept", "Idempotency-Key"],
+    allow_headers=[
+    "Content-Type",
+    "Accept",
+    "Idempotency-Key",
+    "Authorization",
+],
 )
 
 

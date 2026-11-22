@@ -12,7 +12,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   --bg: #100d1c;
-  --sidebar: #140f23;
+  --sidebar: #0f2310;
   --surface: #211830;
   --surface-light: #2b1e40;
   --border: rgba(183, 145, 255, 0.22);
@@ -1040,4 +1040,77 @@ select:focus-visible {
   .detail-grid {
     gap: 9px;
   }
+}
+/* Authenticated user profile */
+.sidebar-user-profile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 10px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(183, 145, 255, 0.14);
+  border-radius: 11px;
+  background: rgba(183, 145, 255, 0.06);
+}
+
+.sidebar-user-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #24182d;
+  background: linear-gradient(135deg, #e8bd75, #f0d39b);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sidebar-user-details {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.sidebar-user-details strong {
+  overflow: hidden;
+  color: #f5efff;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-details span {
+  color: #b9a2d7;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.sidebar-logout-button {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 13px;
+  color: #e8bd75;
+  border: 1px solid rgba(232, 189, 117, 0.2);
+  border-radius: 9px;
+  background: rgba(232, 189, 117, 0.06);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.sidebar-logout-button:hover {
+  background: rgba(232, 189, 117, 0.13);
+  border-color: rgba(232, 189, 117, 0.4);
+}
+
+.sidebar-connection-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a99abf;
+  font-size: 10px;
 }

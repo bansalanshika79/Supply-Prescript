@@ -1,6 +1,7 @@
 import PrescriptionsPage from "./components/PrescriptionsPage";
 import DecisionHistoryPage from "./components/DecisionHistoryPage";
 import { useEffect, useState, useCallback } from "react";
+import LoginPage from "./components/LoginPage";
 import {
   ResponsiveContainer,
   PieChart,
@@ -18,6 +19,9 @@ import {
   getDashboardAnalytics,
   getShipments,
   getShipmentDetails,
+  getCurrentUser,
+  getAccessToken,
+  clearSession,
 } from "./services/api";
 
 import "./App.css";
@@ -740,7 +744,7 @@ function ShipmentsPage() {
   );
 }
 
-function App() {
+function DashboardApp({ user, onLogout }) {
   const [activePage, setActivePage] = useState("overview");
   const [analytics, setAnalytics] = useState(null);
   const [riskData, setRiskData] = useState([]);
@@ -860,11 +864,31 @@ function App() {
             Decision History
           </button>
         </div>
+<div className="sidebar-footer">
+  <div className="sidebar-user-profile">
+    <div className="sidebar-user-avatar">
+      {(user?.username || "U").charAt(0).toUpperCase()}
+    </div>
 
-        <div className="sidebar-footer">
-          <span className="status-dot" />
-          API connection configured
-        </div>
+    <div className="sidebar-user-details">
+      <strong>{user?.username || "User"}</strong>
+      <span>{user?.role || "USER"}</span>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    className="sidebar-logout-button"
+    onClick={onLogout}
+  >
+    <span>Log out</span>
+  </button>
+
+  <div className="sidebar-connection-status">
+    <span className="status-dot" />
+    API connection configured
+  </div>
+</div>
       </aside>
 
       <section className="main-content">
@@ -889,6 +913,96 @@ function App() {
         </footer>
       </section>
     </main>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const validateSession = async () => {
+      if (!getAccessToken()) {
+        if (active) setCheckingSession(false);
+        return;
+      }
+
+      try {
+        const response = await getCurrentUser();
+
+        if (active) {
+          setUser(response.data);
+        }
+      } catch {
+        clearSession();
+
+        if (active) {
+          setUser(null);
+        }
+      } finally {
+        if (active) {
+          setCheckingSession(false);
+        }
+      }
+    };
+
+    validateSession();
+
+    const handleUnauthorized = () => {
+      clearSession();
+      setUser(null);
+    };
+
+    window.addEventListener(
+      "auth:unauthorized",
+      handleUnauthorized
+    );
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        "auth:unauthorized",
+        handleUnauthorized
+      );
+    };
+  }, []);
+
+  const handleLogin = async () => {
+    try {
+      const response = await getCurrentUser();
+      setUser(response.data);
+    } catch {
+      clearSession();
+      setUser(null);
+    }
+  };
+
+  const handleLogout = () => {
+    clearSession();
+    setUser(null);
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <p>Verifying your secure session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  return (
+    <DashboardApp
+      user={user}
+      onLogout={handleLogout}
+    />
   );
 }
 
