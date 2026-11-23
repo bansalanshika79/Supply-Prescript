@@ -864,31 +864,44 @@ function DashboardApp({ user, onLogout }) {
             Decision History
           </button>
         </div>
+
 <div className="sidebar-footer">
-  <div className="sidebar-user-profile">
-    <div className="sidebar-user-avatar">
-      {(user?.username || "U").charAt(0).toUpperCase()}
+  <details className="sidebar-account-menu">
+    <summary
+      className="sidebar-user-profile"
+      aria-label="Open account menu"
+    >
+      <span className="sidebar-user-avatar">
+        {(user?.username || "U").charAt(0).toUpperCase()}
+      </span>
+
+      <span className="sidebar-user-details">
+        <strong>{user?.username || "User"}</strong>
+        <span>{user?.role || "USER"}</span>
+      </span>
+
+      <span className="sidebar-account-chevron" aria-hidden="true">
+        ⌃
+      </span>
+    </summary>
+
+    <div className="sidebar-account-popover">
+      <div className="sidebar-connection-status">
+        <span className="status-dot" />
+        <span>API connection configured</span>
+      </div>
+
+      <button
+        type="button"
+        className="sidebar-logout-button"
+        onClick={onLogout}
+      >
+        <span>Log out</span>
+      </button>
     </div>
-
-    <div className="sidebar-user-details">
-      <strong>{user?.username || "User"}</strong>
-      <span>{user?.role || "USER"}</span>
-    </div>
-  </div>
-
-  <button
-    type="button"
-    className="sidebar-logout-button"
-    onClick={onLogout}
-  >
-    <span>Log out</span>
-  </button>
-
-  <div className="sidebar-connection-status">
-    <span className="status-dot" />
-    API connection configured
-  </div>
+  </details>
 </div>
+
       </aside>
 
       <section className="main-content">

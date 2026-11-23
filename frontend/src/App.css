@@ -1114,3 +1114,170 @@ select:focus-visible {
   color: #a99abf;
   font-size: 10px;
 }
+
+/* Compact, clickable account menu in the sidebar */
+
+.sidebar-footer {
+  display: block;
+  padding: 14px 0 0;
+  margin-top: auto;
+  border-top: 1px solid rgba(173, 129, 235, 0.15);
+}
+
+.sidebar-account-menu {
+  position: relative;
+  width: 100%;
+}
+
+.sidebar-user-profile {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  margin: 0;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid rgba(183, 145, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(183, 145, 255, 0.055);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.sidebar-user-profile::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-user-profile::marker {
+  content: "";
+}
+
+.sidebar-user-profile:hover,
+.sidebar-account-menu[open] > .sidebar-user-profile {
+  background: rgba(183, 145, 255, 0.12);
+  border-color: rgba(183, 145, 255, 0.38);
+}
+
+.sidebar-user-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  color: #24182d;
+  background: linear-gradient(135deg, #e8bd75, #f0d39b);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sidebar-user-details {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+
+.sidebar-user-details strong {
+  overflow: hidden;
+  color: #f5efff;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-details span {
+  color: #b9a2d7;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.sidebar-account-chevron {
+  flex: 0 0 auto;
+  color: #cbb8e7;
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.sidebar-account-menu[open] .sidebar-account-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-account-popover {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(183, 145, 255, 0.24);
+  border-radius: 11px;
+  background: linear-gradient(145deg, #241a38, #171227);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  animation: account-menu-appear 0.16s ease-out;
+}
+
+.sidebar-connection-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #b9a9ce;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.sidebar-connection-status .status-dot {
+  width: 7px;
+  height: 7px;
+  background: #70d6a0;
+  box-shadow: 0 0 9px rgba(112, 214, 160, 0.65);
+}
+
+.sidebar-logout-button {
+  width: 100%;
+  min-height: 36px;
+  padding: 9px 11px;
+  margin: 0;
+  border: 1px solid rgba(232, 189, 117, 0.25);
+  border-radius: 8px;
+  background: rgba(232, 189, 117, 0.07);
+  color: #e8bd75;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.sidebar-logout-button:hover {
+  background: rgba(232, 189, 117, 0.14);
+  border-color: rgba(232, 189, 117, 0.48);
+}
+
+.sidebar-account-menu summary:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}
+
+@keyframes account-menu-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar-footer {
+    padding-top: 10px;
+  }
+
+  .sidebar-account-popover {
+    padding: 11px;
+  }
+}
