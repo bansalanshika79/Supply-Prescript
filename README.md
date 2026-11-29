@@ -141,7 +141,7 @@ Important attributes include:
 ### Step 1: Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/bansalanshika79/Supply-Prescript.git
 cd SupplyPrescript
 ```
 
